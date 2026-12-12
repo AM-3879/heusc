@@ -6,6 +6,9 @@ mkinitcpio
 intel-ucode
 amd-ucode
 
+# Bootloader (bios.syslinux boot mode requires the package in this list)
+syslinux
+
 # Boot splash
 plymouth
 

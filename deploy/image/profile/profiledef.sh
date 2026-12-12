@@ -18,11 +18,12 @@ install_dir="arch"
 buildmodes=('iso')
 
 # BIOS + UEFI, so the same stick boots on old and new machines.
+# `bios.syslinux` and `uefi.systemd-boot` are the current names; the split
+# *.mbr / *.eltorito / uefi-x64.* forms are deprecated in archiso. Each builds
+# both the MBR/ESP image and the El Torito entry the ISO needs.
 bootmodes=(
-  'bios.syslinux.mbr'
-  'bios.syslinux.eltorito'
-  'uefi-x64.systemd-boot.esp'
-  'uefi-x64.systemd-boot.eltorito'
+  'bios.syslinux'
+  'uefi.systemd-boot'
 )
 
 arch="x86_64"
