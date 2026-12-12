@@ -40,8 +40,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install runtime
-        run: pip install -r requirements.txt
+      - name: Install runtime and test dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Run smoke test
         run: python smoke_test.py
