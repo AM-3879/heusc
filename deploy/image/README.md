@@ -54,6 +54,18 @@ sudo ./build.sh
 
 - **Rufus**: select the ISO, choose **DD mode** when asked, target the stick.
 - **balenaEtcher**: flash the ISO directly.
+- **No GUI**: `deploy/windows/flash-usb.ps1` writes the image to the physical
+  drive directly (elevated). It targets the stick by serial number, so a stale
+  disk number cannot hit the wrong drive:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File deploy\windows\flash-usb.ps1 `
+      -Iso "$env:USERPROFILE\Downloads\heusc-iso\heusc-2026.12.12-x86_64.iso" `
+      -Serial AA00000000000485 -Force
+  ```
+
+  Windows will then report the stick has no partitions. That is correct for a
+  hybrid ISO image; do not "fix" it by formatting.
 
 **Linux:**
 
