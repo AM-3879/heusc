@@ -1,0 +1,12 @@
+# Shell scripts must stay LF even when the repo is edited on Windows: a CRLF
+# shebang line makes the image's init and session scripts unrunnable.
+* text=auto eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.py text eol=lf
+
+# The kernel, the bootloader and Plymouth read these; keep them byte-exact.
+*.png binary
+*.svg text eol=lf
+*.iso binary

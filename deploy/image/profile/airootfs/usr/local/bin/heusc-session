@@ -1,0 +1,52 @@
+﻿#!/bin/sh
+# HEUSC session: start the control plane, then hand the screen to the AI.
+#
+# Invoked from /etc/skel/.bash_profile on tty1 (autologin). cage runs a single
+# full-screen Chromium window pointed at the boot screen; the boot screen hands
+# off to setup (first boot) or the AI desktop.
+set -eu
+
+export XDG_SESSION_TYPE=wayland
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export MOZ_ENABLE_WAYLAND=0
+
+mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
+chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
+
+cd /opt/heusc
+
+# 1. Control plane: web UI + proactivity scheduler + phone bridge.
+/opt/heusc/.venv/bin/python -m heusc serve \
+    --host 127.0.0.1 --port 8420 &
+SERVE_PID=$!
+
+cleanup() {
+    kill "$SERVE_PID" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+# 2. Wait until the API answers (or give up and still show the window).
+i=0
+while [ "$i" -lt 120 ]; do
+    if curl -fsS http://127.0.0.1:8420/api/safety >/dev/null 2>&1; then
+        break
+    fi
+    i=$((i + 1))
+    sleep 0.5
+done
+
+# 3. Take over the screen.
+exec cage -- chromium \
+    --kiosk \
+    --app=http://127.0.0.1:8420/boot \
+    --ozone-platform=wayland \
+    --no-first-run \
+    --no-default-browser-check \
+    --noerrdialogs \
+    --disable-infobars \
+    --disable-pinch \
+    --use-fake-ui-for-media-stream \
+    --overscroll-history-navigation=0 \
+    --disable-features=TranslateUI \
+    --check-for-update-interval=31536000 \
+    --user-data-dir="$HOME/.cache/heusc-kiosk"

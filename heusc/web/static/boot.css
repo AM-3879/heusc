@@ -1,0 +1,158 @@
+/* HEUSC intro — one screen: the wordmark, a hairline, nothing else. */
+:root {
+  --boot-black: #000000;
+  --boot-white: #ffffff;
+  --boot-dim: #888888;
+
+  /* Must match .orb-wordmark in shell.html: the hand-off lands on that size. */
+  --orb-wordmark-width: 200px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--boot-black);
+  color: var(--boot-white);
+  font-family: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* A soft bloom at the centre that the wordmark hands off to on exit. */
+.boot-halo {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+      rgba(255,255,255,0.55) 0%,
+      rgba(255,255,255,0.20) 30%,
+      rgba(255,255,255,0.00) 68%);
+  opacity: 0;
+  transform: scale(0.12);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.boot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+/* The whole wordmark enters out of a soft blur. */
+.boot-wordmark {
+  width: min(72vw, 760px);
+  transform-origin: 50% 50%;
+  opacity: 0;
+  filter: blur(12px);
+  transform: translateY(6px) scale(1.015);
+  animation: word-in 1300ms cubic-bezier(0.16, 1, 0.3, 1) 100ms forwards;
+  will-change: transform, opacity, filter;
+}
+
+.boot-wordmark svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0 26px rgba(255,255,255,0.18));
+}
+
+/* Each letter arrives a beat after the one before it. */
+.boot-wordmark .wm {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: letter-in 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.boot-wordmark .wm-h { animation-delay: 120ms; }
+.boot-wordmark .wm-e { animation-delay: 230ms; }
+.boot-wordmark .wm-u { animation-delay: 340ms; }
+.boot-wordmark .wm-s { animation-delay: 450ms; }
+.boot-wordmark .wm-c { animation-delay: 560ms; }
+
+@keyframes word-in {
+  to { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+}
+@keyframes letter-in {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* A single hairline: enough feedback to feel alive, quiet enough to stay Apple. */
+.boot-progress {
+  margin-top: 46px;
+  width: min(38vw, 300px);
+  height: 1px;
+  background: rgba(255,255,255,0.10);
+  overflow: hidden;
+}
+
+.boot-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: rgba(255,255,255,0.88);
+  box-shadow: 0 0 10px rgba(255,255,255,0.55);
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+}
+
+/* The mark shrinks into the desktop orb and the bloom takes over. */
+body.leaving .boot-wordmark {
+  animation: none;
+  opacity: 1;
+  filter: drop-shadow(0 0 34px rgba(255,255,255,0.55));
+  transform: translate(var(--word-dx, 0px), var(--word-dy, 0px)) scale(var(--word-scale, 0.26));
+  transition: transform 900ms cubic-bezier(0.4, 0, 0.2, 1), filter 900ms ease;
+}
+
+body.leaving .boot-progress {
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+body.leaving .boot-halo {
+  animation: halo-bloom 1000ms cubic-bezier(0.2, 0, 0.2, 1) forwards;
+}
+
+@keyframes halo-bloom {
+  0%   { opacity: 0;    transform: scale(0.12); }
+  40%  { opacity: 0.55; transform: scale(0.66); }
+  100% { opacity: 0;    transform: scale(1.12); }
+}
+
+/* No orb on the setup screen: fade instead of shrinking into nothing. */
+body.fading {
+  opacity: 0;
+  transition: opacity 460ms ease;
+}
+
+@media (max-width: 700px) {
+  :root { --orb-wordmark-width: 160px; }
+  .boot-wordmark { width: min(86vw, 560px); }
+  .boot-progress { margin-top: 36px; width: min(54vw, 260px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-wordmark,
+  .boot-wordmark .wm {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+  body.leaving .boot-wordmark { transition: none; }
+  body.leaving .boot-halo { animation: none; opacity: 0; }
+  body.fading { transition: none; }
+}

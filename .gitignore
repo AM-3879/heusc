@@ -1,0 +1,21 @@
+# virtualenvs
+.venv/
+venv/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# local config / secrets
+config.toml
+*.local.toml
+
+# image build artifacts (build.sh stages the app in, mkarchiso writes here)
+deploy/image/work/
+deploy/image/out/
+deploy/image/profile/airootfs/opt/heusc/
+
+# os noise
+.DS_Store
+Thumbs.db

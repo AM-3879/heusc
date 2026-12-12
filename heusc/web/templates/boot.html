@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HEUSC</title>
+<link rel="stylesheet" href="/static/boot.css">
+</head>
+<body>
+<div class="boot-halo" id="bootHalo" aria-hidden="true"></div>
+<main class="boot" aria-label="HEUSC is starting">
+  <div class="boot-wordmark" id="bootWordmark">{% include "_wordmark.html" %}</div>
+  <div class="boot-progress" aria-hidden="true"><span id="bootBar"></span></div>
+</main>
+
+<script>
+(function(){
+  var bar = document.getElementById('bootBar');
+  var word = document.getElementById('bootWordmark');
+  var done = false;
+  var DURATION = 2600;   // the intro is one quiet screen, not a loading report
+
+  // Ask while the wordmark is arriving, so the hand-off never waits on it.
+  var firstBoot = fetch('/api/first-boot')
+    .then(function(r){ return r.json(); })
+    .catch(function(){ return {needs_setup: false}; });
+
+  function tick(ts){
+    if (done) return;
+    if (!tick.start) tick.start = ts;
+    var p = Math.min(1, (ts - tick.start) / DURATION);
+    var eased = 1 - Math.pow(1 - p, 3);
+    bar.style.transform = 'scaleX(' + eased.toFixed(4) + ')';
+    if (p < 1) requestAnimationFrame(tick);
+    else firstBoot.then(function(d){ go(d.needs_setup ? '/setup' : '/'); });
+  }
+
+  function go(url){
+    if (done) return;
+    done = true;
+
+    if (url !== '/'){
+      // No orb on the setup screen: fade the wordmark out, don't shrink it
+      // into a desktop that isn't there yet.
+      document.body.classList.add('fading');
+      setTimeout(function(){ window.location.replace(url); }, 520);
+      return;
+    }
+
+    // Shrink the wordmark to the exact width and height of the orb's wordmark
+    // on the desktop. Both pages draw the same SVG, so the hand-off is one
+    // continuous move: wordmark -> smaller wordmark inside a blooming orb.
+    var r = word.getBoundingClientRect();
+    var targetWidth = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue('--orb-wordmark-width')
+    ) || 200;
+    var scale = targetWidth / r.width;
+    var targetY = window.innerHeight * 0.486;
+    var dx = (window.innerWidth / 2) - (r.left + r.width / 2);
+    var dy = targetY - (r.top + r.height / 2);
+
+    document.documentElement.style.setProperty('--word-dx', dx + 'px');
+    document.documentElement.style.setProperty('--word-dy', dy + 'px');
+    document.documentElement.style.setProperty('--word-scale', scale.toFixed(4));
+    document.body.classList.add('leaving');
+
+    setTimeout(function(){ window.location.replace('/?arrive=1'); }, 1000);
+  }
+
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

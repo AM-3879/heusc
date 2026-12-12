@@ -1,0 +1,23 @@
+# Optional: voice interface (speech-to-text + text-to-speech).
+#
+# Install only if you want to talk to HEUSC:
+#   pip install -r requirements-voice.txt
+#
+# Nothing here is required for the control plane, CLI, web UI, or text-mode
+# voice routing (`python -m heusc voice ask "..."`). The voice layer degrades
+# gracefully when these are absent.
+
+# --- Text-to-speech (offline, cross-platform) ---
+# If omitted, HEUSC falls back to the OS voice
+# (Windows SAPI / macOS `say` / Linux espeak).
+pyttsx3>=2.90
+
+# --- Speech-to-text ---
+# speech_recognition: Google API (online) with an offline Sphinx fallback.
+SpeechRecognition>=3.10
+# Vosk: fully offline STT. Requires a downloaded model directory; point
+# HEUSC_VOSK_MODEL or the voice.vosk_model setting at it. The web shell posts
+# WAV audio, so this is enough for tap-to-speak; sounddevice is only needed for
+# the CLI microphone / wake-word loop.
+# vosk>=0.3.45
+# sounddevice>=0.4.6   # microphone capture for the CLI Vosk backend

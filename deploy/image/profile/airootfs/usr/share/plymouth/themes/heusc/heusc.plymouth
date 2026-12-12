@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=HEUSC
+Description=HEUSC AI Operating System boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/heusc
+ScriptFile=/usr/share/plymouth/themes/heusc/heusc.script

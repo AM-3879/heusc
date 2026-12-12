@@ -1,0 +1,52 @@
+# HEUSC Plymouth theme - the mark on black, breathing while the system starts.
+# The animated progress bar lives in the HTML boot screen that Chromium shows
+# next; this phase is deliberately calm and dependency-free.
+
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+logo = Image("logo.png");
+logo_sprite = Sprite(logo);
+logo_sprite.SetX((screen_width - logo.GetWidth()) / 2);
+logo_sprite.SetY((screen_height - logo.GetHeight()) / 2);
+logo_sprite.SetZ(10);
+logo_sprite.SetOpacity(0.0);
+
+# A dim status line, only shown if plymouth sends a message.
+message_sprite = Sprite();
+message_sprite.SetX(screen_width / 2);
+message_sprite.SetY(screen_height / 2 + 240);
+message_sprite.SetZ(10);
+message_sprite.SetOpacity(0.0);
+
+fun display_message(text)
+{
+    msg = Image.Text(text, 0.55, 0.55, 0.55);
+    message_sprite.SetImage(msg);
+    message_sprite.SetX((screen_width - msg.GetWidth()) / 2);
+    message_sprite.SetOpacity(0.85);
+}
+Plymouth.SetMessageFunction(display_message);
+
+# Triangle-wave "breathing" pulse: no trig, works on every plymouth build.
+progress = 0.0;
+direction = 1.0;
+fun refresh()
+{
+    progress = progress + direction * 0.012;
+    if (progress >= 1.0)
+    {
+        progress = 1.0;
+        direction = -1.0;
+    }
+    if (progress <= 0.45)
+    {
+        progress = 0.45;
+        direction = 1.0;
+    }
+    logo_sprite.SetOpacity(progress);
+}
+Plymouth.SetRefreshFunction(refresh);

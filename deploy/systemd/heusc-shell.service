@@ -1,0 +1,23 @@
+[Unit]
+Description=HEUSC intent surface (cage + chromium kiosk)
+After=graphical.target heusc-serve.service
+Requires=heusc-serve.service
+Wants=heusc-serve.service
+
+[Service]
+Type=simple
+# Give the control plane a moment to bind before the browser opens.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8420/api/safety >/dev/null && exit 0; sleep 0.5; done; exit 1'
+ExecStart=/usr/bin/cage -- /usr/bin/chromium \
+    --kiosk \
+    --app=http://127.0.0.1:8420/ \
+    --no-first-run \
+    --no-default-browser-check \
+    --disable-pinch \
+    --overscroll-history-navigation=0 \
+    --user-data-dir=%h/.cache/heusc-kiosk
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

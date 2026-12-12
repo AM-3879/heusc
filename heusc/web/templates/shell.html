@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ ai_name }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    /* --- AI-centered desktop shell --- */
+    :root {
+      --orb-size: 260px;
+    }
+
+    body.shell-body {
+      background: #000000;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .desktop {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 40%, #0a0a0a 0%, #000000 60%);
+    }
+
+    /* The AI — a glowing orb in the middle of the screen */
+    .ai-orb {
+      position: relative;
+      width: var(--orb-size);
+      height: var(--orb-size);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ai-orb:focus-visible { outline: 1px solid rgba(255,255,255,0.45); outline-offset: 12px; border-radius: 50%; }
+
+    /* The circle lives on a pseudo-element so the mark can stay put while the
+       orb blooms around it when arriving from the boot screen. */
+    .ai-orb::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(60% 60% at 40% 40%, #1a1a1a, #000000);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow:
+        0 0 40px rgba(255,255,255,0.10),
+        inset 0 0 60px rgba(255,255,255,0.06);
+      animation: orb-breathe 6s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .ai-orb > * { position: relative; z-index: 1; }
+
+    @keyframes orb-breathe {
+      0%, 100% { box-shadow: 0 0 40px rgba(255,255,255,0.10), inset 0 0 60px rgba(255,255,255,0.06); }
+      50% { box-shadow: 0 0 70px rgba(255,255,255,0.22), inset 0 0 70px rgba(255,255,255,0.10); }
+    }
+
+    /* Arriving from the boot screen: the orb blooms around the wordmark. */
+    .shell-body.booted .ai-orb::before {
+      animation:
+        orb-arrive 1100ms cubic-bezier(0.2, 0, 0, 1) both,
+        orb-breathe 6s ease-in-out 1100ms infinite;
+    }
+    .shell-body.booted .orb-wordmark { animation: mark-in 900ms cubic-bezier(0.2, 0, 0, 1) both; }
+    .shell-body.booted .orb-name { animation: name-in 700ms ease 360ms both; }
+    .shell-body.booted .orb-status { animation: status-in 700ms ease 560ms both; }
+
+    @keyframes orb-arrive {
+      0%   { opacity: 0; transform: scale(0.90); filter: blur(18px) brightness(2.0); }
+      55%  { opacity: 1; filter: blur(2px) brightness(1.30); }
+      100% { opacity: 1; transform: scale(1); filter: blur(0) brightness(1); }
+    }
+    @keyframes mark-in {
+      from { opacity: 0; filter: brightness(2.0); }
+      to   { opacity: 1; filter: none; }
+    }
+    @keyframes name-in {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 0.6; transform: translateY(0); }
+    }
+    @keyframes status-in {
+      from { opacity: 0; }
+      to   { opacity: 0.7; }
+    }
+
+    /* The HEUSC wordmark is the orb's face. Must match --orb-wordmark-width
+       in boot.css (200px desktop / 160px phone) so the intro lands exactly. */
+    .orb-wordmark {
+      display: block;
+      width: 200px;
+      max-width: 80%;
+      flex: 0 0 auto;
+      margin-bottom: 2px;
+      transform-origin: 50% 50%;
+      transform: scale(calc(1 + var(--level, 0) * 0.035));
+      transition: transform 70ms linear;
+      will-change: transform, filter;
+    }
+    .orb-wordmark svg { display: block; width: 100%; height: auto; }
+
+    /* Mic level drives this, 0..1, set on .ai-orb by the voice loop. */
+    .orb-wordmark svg {
+      filter: drop-shadow(0 0 calc(10px + var(--level, 0) * 26px)
+        rgba(255,255,255, calc(0.30 + var(--level, 0) * 0.45)));
+      transition: filter 80ms linear;
+    }
+
+    .orb-voice {
+      position: absolute;
+      inset: -2px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(circle,
+        rgba(255,255,255,0) 46%,
+        rgba(255,255,255,0.10) 62%,
+        rgba(255,255,255,0) 76%);
+      opacity: calc(var(--level, 0) * 0.9);
+      transform: scale(calc(1 + var(--level, 0) * 0.08));
+      transition: opacity 120ms linear;
+    }
+    .orb-voice::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1px solid #ffffff;
+      opacity: calc(var(--level, 0) * 0.5);
+    }
+
+    .ai-orb[data-state="listening"] .orb-voice { opacity: calc(0.28 + var(--level, 0) * 0.72); }
+    .ai-orb[data-state="listening"] .orb-voice::after { animation: listen-ring 1.7s ease-out infinite; }
+    .ai-orb[data-state="listening"] .orb-status { color: #ffffff; opacity: 0.95; }
+    .ai-orb[data-state="thinking"] .orb-status { color: #ffffff; opacity: 0.95; }
+    .ai-orb[data-state="thinking"] .orb-wordmark svg { animation: think 1.2s ease-in-out infinite; }
+
+    @keyframes listen-ring {
+      0%   { transform: scale(0.99); opacity: 0.42; }
+      75%  { opacity: 0; }
+      100% { transform: scale(1.16); opacity: 0; }
+    }
+    @keyframes think {
+      50% { opacity: 0.55; }
+    }
+
+    /* Only shown when the assistant has a name other than HEUSC. */
+    .orb-name {
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      opacity: 0.6;
+      margin-bottom: 10px;
+      max-width: 78%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .orb-status {
+      color: #888888;
+      font-size: 12px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      opacity: 0.7;
+      margin-top: 13px;
+      transition: color 0.3s, opacity 0.3s;
+    }
+
+    /* Subtle status chips above the orb, very dim */
+    .orb-chips {
+      position: absolute;
+      top: 34px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 3;
+      opacity: 0.55;
+      transition: opacity 0.3s;
+    }
+    .desktop:hover .orb-chips { opacity: 0.9; }
+
+    .kill-banner {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 32px;
+      background: rgba(255, 60, 60, 0.12);
+      border-bottom: 1px solid rgba(255, 60, 60, 0.35);
+      color: #ff8a8a;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 24px;
+      z-index: 40;
+      text-transform: uppercase;
+    }
+    .kill-banner .inline { margin: 0; }
+    .kill-banner button {
+      background: rgba(255,255,255,0.10);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #ffffff;
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    .chip {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #c9c9c9;
+      background: rgba(255,255,255,0.03);
+      backdrop-filter: blur(6px);
+      white-space: nowrap;
+    }
+    .chip.ok { border-color: rgba(255,255,255,0.35); color: #ffffff; }
+    .chip.warn { border-color: rgba(255,200,0,0.45); color: #e5c36b; }
+    .chip.danger { border-color: rgba(255,60,60,0.45); color: #ff8a8a; }
+
+    /* Composer — tiny, bottom centre, only when not in manual mode */
+    .desktop-composer {
+      position: absolute;
+      bottom: 42px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(520px, 88vw);
+      display: flex;
+      gap: 10px;
+      z-index: 4;
+      opacity: 0.65;
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    .desktop:hover .desktop-composer { opacity: 1; }
+
+    .desktop-composer input {
+      flex: 1;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      color: #ffffff;
+      font-size: 15px;
+      padding: 10px 16px;
+      outline: none;
+      backdrop-filter: blur(8px);
+    }
+    .desktop-composer input:focus {
+      border-color: #ffffff;
+      background: rgba(255,255,255,0.08);
+    }
+    .desktop-composer button {
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #ffffff;
+      background: transparent;
+      border-radius: 10px;
+      font-size: 13px;
+      padding: 10px 18px;
+      cursor: pointer;
+    }
+    .desktop-composer button.primary {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+      font-weight: 600;
+    }
+
+    .desktop-composer button.primary {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Panes rendered on the desktop as a dark side panel */
+    .desktop-panes {
+      position: absolute;
+      top: 0; right: 0; bottom: 0;
+      width: min(460px, 88vw);
+      display: flex;
+      flex-direction: column;
+      background: #050505;
+      border-left: 1px solid rgba(255,255,255,0.08);
+      z-index: 20;
+    }
+    .desktop-panes .pane {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .desktop-panes .pane + .pane { border-left: 0; }
+    .desktop-panes .pane-head {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      background: #080808;
+    }
+    .desktop-panes .pane-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .desktop-panes .pane-app { font-size: 9px; letter-spacing: 0.5px; text-transform: uppercase; color: #888888; flex: 0 0 auto; }
+    .desktop-panes .pane-title strong { font-size: 13px; color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .desktop-panes .pane-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+    .desktop-panes .pane-actions button { font-size: 10px; padding: 4px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.12); color: #c9c9c9; background: transparent; cursor: pointer; }
+    .desktop-panes .pane-actions button:hover { border-color: #ffffff; color: #ffffff; }
+    .desktop-panes .pane-meta { font-size: 11px; color: #666666; padding: 8px 14px; display: flex; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .desktop-panes .pane-meta .pane-source { font-size: 10px; opacity: 0.6; }
+    .desktop-panes .pane-body { flex: 1; overflow: auto; padding: 14px; font-size: 12px; color: #d9d9d9; line-height: 1.5; }
+    .desktop-panes .pane-body pre { white-space: pre-wrap; word-wrap: break-word; }
+    .desktop-panes .pane-trunc { font-size: 10px; color: #666666; margin-top: 8px; }
+    .desktop-panes .pane-foot { padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.06); }
+    .desktop-panes .pane-foot a { font-size: 11px; color: #888888; }
+
+    /* Manual control panel — hidden off-screen until opened */
+    .manual-panel {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      background: #050505;
+      border-left: 1px solid rgba(255,255,255,0.10);
+      width: min(520px, 92vw);
+      right: 0;
+      transform: translateX(100%);
+      transition: transform 0.4s cubic-bezier(0.2, 0, 0, 1);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -20px 0 60px rgba(0,0,0,0.6);
+    }
+    .manual-panel.open { transform: translateX(0); }
+
+    .manual-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: none;
+      z-index: 49;
+    }
+
+    .manual-head {
+      height: 56px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: #050505;
+    }
+    .manual-head h2 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+    .manual-close {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #ffffff;
+      border-radius: 8px;
+      font-size: 12px;
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+
+    .manual-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 24px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .manual-tile {
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.02);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .manual-tile.kill { border-color: rgba(255,60,60,0.35); background: rgba(255,0,0,0.04); }
+
+    .manual-tile mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+    .manual-tile.kill mark { background: #ff4d4d; color: #000000; }
+
+    .manual-tile .manual-info h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+    .manual-tile .manual-info p {
+      font-size: 12px;
+      color: #888888;
+      line-height: 1.4;
+    }
+
+    .manual-actions {
+      display: flex;
+      gap: 10px;
+      margin-left: auto;
+    }
+    .manual-btn {
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #ffffff;
+      background: transparent;
+      border-radius: 8px;
+      font-size: 12px;
+      padding: 8px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .manual-btn.primary { background: #ffffff; color: #000000; border-color: #ffffff; }
+
+    /* Transcript stays subtle behind everything */
+    .shell-main { display: none; } /* hidden by default — AI speaks through the orb */
+
+    /* Existing transcript/composer kept for when the user explicitly wants them */
+    .transcript-visible .shell-main { display: block; }
+
+    @media (max-width: 640px) {
+      :root { --orb-size: 200px; }
+      .orb-name { font-size: 22px; letter-spacing: 8px; }
+      .desktop-composer { bottom: 32px; width: 92vw; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ai-orb::before,
+      .shell-body.booted .ai-orb::before { animation: none; }
+      .shell-body.booted .orb-wordmark,
+      .shell-body.booted .orb-name,
+      .shell-body.booted .orb-status { animation: none; }
+      .manual-panel { transition: none; }
+    }
+  </style>
+</head>
+<body class="shell-body {% if manual %}manual-open{% endif %}{% if arriving %} booted{% endif %}">
+
+  <div class="desktop">
+    {% if shell.safety.engaged %}
+    <div class="kill-banner">
+      ⛔ Kill switch engaged{% if shell.safety.reason %} ({{ shell.safety.reason }}){% endif %} — every action is blocked.
+      <form method="post" action="/safety/resume" class="inline" style="margin-left:auto;">
+        <input type="hidden" name="back" value="/">
+        <button class="ghost" type="submit">Release</button>
+      </form>
+    </div>
+    {% endif %}
+    <div class="orb-chips">
+      <span class="chip {% if shell.brain.local_available %}ok{% elif shell.brain.cloud_configured %}{% else %}warn{% endif %}">
+        {{ shell.brain.choice or 'rules' }}
+      </span>
+      {% if shell.safety.engaged %}<span class="chip danger">actions blocked</span>
+      {% elif shell.safety.enabled %}<span class="chip ok">safety on</span>{% endif %}
+      <a class="chip" href="/config">config</a>
+    </div>
+
+    <button class="ai-orb" id="aiOrb" type="button" data-state="idle"
+            aria-label="Tap to speak to {{ ai_name }}">
+      <span class="orb-voice" aria-hidden="true"></span>
+      <span class="orb-wordmark" id="orbWordmark">{% include "_wordmark.html" %}</span>
+      {% if ai_name|upper != 'HEUSC' %}
+      <span class="orb-name{% if ai_name|length > 7 %} long{% endif %}{% if ai_name|length > 14 %} xlong{% endif %}">{{ ai_name }}</span>
+      {% endif %}
+      <span class="orb-status" id="orbStatus" role="status" aria-live="polite">tap and speak</span>
+    </button>
+
+    <form method="post" action="/say" class="desktop-composer" autocomplete="off">
+      <input type="text" name="text" id="shell-input" placeholder="Say what you want…" autofocus>
+      <button class="primary" type="submit">Send</button>
+      <button class="ghost" type="submit" formaction="/shell/clear" formmethod="post" title="Clear transcript">Clear</button>
+    </form>
+  </div>
+
+  {% if pane_layout.panes %}
+  <aside class="desktop-panes count-{{ pane_layout.count }}">
+    {% for p in pane_layout.panes %}
+    <section class="pane{% if loop.index0 == pane_layout.focus %} focused{% endif %}">
+      <div class="pane-head">
+        <div class="pane-title">
+          <span class="pane-app">{{ p.app }}</span>
+          <strong>{{ p.title }}</strong>
+        </div>
+        <div class="pane-actions">
+          {% if loop.index0 != pane_layout.focus %}
+          <form method="post" action="/pane/focus">
+            <input type="hidden" name="index" value="{{ loop.index }}">
+            <button class="ghost" type="submit" title="Focus this pane">Focus</button>
+          </form>
+          {% endif %}
+          <form method="post" action="/pane/summarize">
+            <input type="hidden" name="source" value="{{ p.source }}">
+            <button class="ghost" type="submit" title="Summarize what is open">Summarize</button>
+          </form>
+          <form method="post" action="/pane/close">
+            <input type="hidden" name="index" value="{{ loop.index }}">
+            <button class="ghost" type="submit" title="Close this pane">Close</button>
+          </form>
+        </div>
+      </div>
+      <div class="pane-meta">
+        <span>{{ p.app }}</span>
+        {% if p.meta %}<span>{{ p.meta }}</span>{% endif %}
+        {% if p.source %}<span class="pane-source">{{ p.source }}</span>{% endif %}
+      </div>
+      <div class="pane-body">
+        {% if p.image %}
+          <img src="{{ p.image }}" alt="{{ p.title }}">
+        {% else %}
+          <pre>{{ p.text }}</pre>
+        {% endif %}
+        {% if p.truncated %}<div class="pane-trunc">truncated for display</div>{% endif %}
+      </div>
+      {% if p.app == 'browser' and p.source %}
+      <div class="pane-foot">
+        <a href="{{ p.source }}" target="_blank" rel="noreferrer">open in a browser tab</a>
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </aside>
+  {% endif %}
+
+  <!-- Transcript (kept, shown when user asks /audit or opens it) -->
+  <main class="shell-main" id="shellMain">
+    <div class="transcript" id="transcript">
+      {% if not entries %}
+      <div class="hello">
+        <h2>{{ ai_name }} is awake.</h2>
+        <p>Ask a question, name a task, or type a command. {{ ai_name }} plans it, runs what is safe, and asks before anything risky.</p>
+        <div class="suggestions">
+          <form method="post" action="/say"><button class="ghost" name="text" value="what time is it">what time is it</button></form>
+          <form method="post" action="/say"><button class="ghost" name="text" value="turn on the lights">turn on the lights</button></form>
+          <form method="post" action="/say"><button class="ghost" name="text" value="/audit">/audit</button></form>
+        </div>
+      </div>
+      {% endif %}
+      {% for e in entries %}
+        {% if e.kind == 'user' %}
+        <div class="msg user"><div class="bubble"><span class="text">{{ e.text }}</span></div></div>
+        {% elif e.kind == 'answer' %}
+        <div class="msg bot">
+          <div class="bubble">
+            <span class="text">{{ e.text }}</span>
+            <span class="meta">{{ e.ts }} · {{ e.backend }}{% if e.model %} · {{ e.model }}{% endif %}</span>
+          </div>
+        </div>
+        {% elif e.kind == 'note' %}
+        <div class="msg bot">
+          <div class="bubble note"><pre>{{ e.text }}</pre>{% if e.link %}<a href="{{ e.link }}">open</a>{% endif %}</div>
+        </div>
+        {% elif e.kind == 'plan' %}
+        <div class="msg bot">
+          <div class="bubble plan">
+            <div class="plan-head">
+              <span class="plan-status {{ e.status }}">{{ e.status }}</span>
+              <span class="meta">{{ e.ts }} · {{ e.backend }}{% if e.risk %} · risk: {{ e.risk | join(', ') }}{% endif %}</span>
+            </div>
+            <ul class="plan-steps">
+              {% for s in e.steps %}
+              <li><code>{{ s.action }}</code><span>{{ s.command or s.text or s.target or s.url or s.why or '' }}</span></li>
+              {% endfor %}
+            </ul>
+            {% if e.results %}
+            <ul class="plan-results">
+              {% for r in e.results %}
+              <li class="{{ 'ok' if r.ok else 'fail' }}"><span class="mark">{{ 'ok' if r.ok else 'failed' }}</span><pre>{{ (r.output or '')[:400] }}</pre></li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% if e.error %}<div class="plan-error">{{ e.error }}</div>{% endif %}
+            {% if e.status == 'needs-confirmation' %}
+            <form method="post" action="/shell/run" class="confirm">
+              <input type="hidden" name="goal" value="{{ e.goal }}">
+              <button class="primary" type="submit">Confirm &amp; run</button>
+              <span class="meta">this step looked risky, so it waited for you</span>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <form method="post" action="/say" class="composer" autocomplete="off">
+      <input type="text" name="text" id="shell-input-full" placeholder="Say what you want…" autofocus>
+      <button class="primary" type="submit">Send</button>
+      <button class="ghost" type="submit" formaction="/shell/clear" formmethod="post" title="Clear the transcript">Clear</button>
+    </form>
+  </main>
+
+  <!-- Manual control panel — opened by the AI, hidden otherwise -->
+  <div class="manual-backdrop" id="manualBackdrop"></div>
+  <div class="manual-panel {% if manual %}open{% endif %}" id="manualPanel">
+    <div class="manual-head">
+      <h2>Manual control</h2>
+      <button class="manual-close" id="manualClose">Close</button>
+    </div>
+    <div class="manual-body">
+      <div class="manual-tile kill">
+        <mark>⛔</mark>
+        <div class="manual-info">
+          <h3>Kill switch</h3>
+          <p>Halt every {{ ai_name }} action instantly. Nothing runs until you release it.</p>
+        </div>
+        <div class="manual-actions">
+          {% if shell.safety.engaged %}
+          <form method="post" action="/safety/resume"><button class="manual-btn primary" type="submit">Release</button></form>
+          {% else %}
+          <form method="post" action="/safety/kill"><button class="manual-btn primary" type="submit">Engage</button></form>
+          {% endif %}
+        </div>
+      </div>
+      <div class="manual-tile">
+        <mark>⚙</mark>
+        <div class="manual-info">
+          <h3>Settings</h3>
+          <p>All {{ knob_count }} knobs — hardware, model, safety, voice, proactivity.</p>
+        </div>
+        <div class="manual-actions">
+          <a class="manual-btn" href="/config">Open config</a>
+        </div>
+      </div>
+      <div class="manual-tile">
+        <mark>📋</mark>
+        <div class="manual-info">
+          <h3>Audit log</h3>
+          <p>Every action {{ ai_name }} took, timestamped.</p>
+        </div>
+        <div class="manual-actions">
+          <form method="post" action="/say"><button class="manual-btn" name="text" value="/audit" type="submit">View audit</button></form>
+        </div>
+      </div>
+      <div class="manual-tile">
+        <mark>🧠</mark>
+        <div class="manual-info">
+          <h3>Memory</h3>
+          <p>What {{ ai_name }} remembers from past actions.</p>
+        </div>
+        <div class="manual-actions">
+          <form method="post" action="/say"><button class="manual-btn" name="text" value="/memory" type="submit">View memory</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      // The boot screen lands on ?arrive=1 so the orb bloom can start on the
+      // very first paint. Clean the URL once the class is already rendered.
+      if (new URLSearchParams(window.location.search).get('arrive') === '1'){
+        document.body.classList.add('booted');
+        try { window.history.replaceState(null, '', '/'); } catch (e) {}
+      }
+
+      const input = document.getElementById('shell-input');
+      if (input) input.focus();
+
+      const t = document.getElementById('transcript');
+      if (t) t.scrollTop = t.scrollHeight;
+
+      // Manual control panel
+      const panel = document.getElementById('manualPanel');
+      const backdrop = document.getElementById('manualBackdrop');
+      const closeBtn = document.getElementById('manualClose');
+
+      function openManual(){ if(panel){ panel.classList.add('open'); } if(backdrop){ backdrop.style.display = 'block'; } document.body.classList.add('manual-open'); setManualUrl(true); }
+      function closeManual(){ if(panel){ panel.classList.remove('open'); } if(backdrop){ backdrop.style.display = 'none'; } document.body.classList.remove('manual-open'); setManualUrl(false); }
+      function setManualUrl(open){
+        try { window.history.replaceState(null, '', open ? '/?manual=1' : '/'); } catch (e) {}
+      }
+
+      closeBtn.addEventListener('click', closeManual);
+      backdrop.addEventListener('click', closeManual);
+      document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape') closeManual(); });
+
+      // If the AI asked for manual control (?manual=1), open it.
+      if (window.location.search.includes('manual=1')){ openManual(); }
+    })();
+  </script>
+
+  <script>
+    // Voice: the orb listens. Mic amplitude drives the glow while the user
+    // speaks; recognition turns what it hears into a normal /say turn.
+    (function(){
+      const orb = document.getElementById('aiOrb');
+      const statusEl = document.getElementById('orbStatus');
+      const form = document.querySelector('.desktop-composer');
+      const input = document.getElementById('shell-input');
+      if (!orb || !form || !input) return;
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let audioCtx = null;
+      let analyser = null;
+      let micStream = null;
+      let raf = 0;
+      let level = 0;
+      let listening = false;
+      let recognition = null;
+      let finalText = '';
+      let fellBack = false;
+      let recorder = null;
+      let recordTimer = 0;
+
+      function setStatus(text){ if (statusEl) statusEl.textContent = text; }
+      function setState(state){ orb.dataset.state = state; }
+      function setLevel(v){
+        level = Math.max(0, Math.min(1, v));
+        orb.style.setProperty('--level', level.toFixed(3));
+      }
+
+      // Get the microphone and start turning its loudness into --level.
+      async function ensureMic(){
+        if (micStream) return micStream;
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch (e) {} }
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.72;
+        source.connect(analyser);
+
+        const buf = new Uint8Array(analyser.fftSize);
+        const tick = function(){
+          analyser.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++){
+            const x = (buf[i] - 128) / 128;
+            sum += x * x;
+          }
+          const rms = Math.sqrt(sum / buf.length);
+          // Quiet room ~0; speech lifts the orb clearly. Soft curve, fast rise.
+          const target = Math.min(1, Math.pow(rms * 7.2, 0.62));
+          const next = target > level
+            ? level + (target - level) * 0.55
+            : level + (target - level) * 0.12;
+          setLevel(next);
+          raf = requestAnimationFrame(tick);
+        };
+        tick();
+        return micStream;
+      }
+
+      function stopMic(){
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        if (recorder) { try { recorder.disconnect(); } catch (e) {} recorder = null; }
+        if (recordTimer) { clearInterval(recordTimer); recordTimer = 0; }
+        setLevel(0);
+        if (micStream) {
+          micStream.getTracks().forEach(function(t){ t.stop(); });
+          micStream = null;
+        }
+        if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+        analyser = null;
+      }
+
+      function stopListening(message){
+        listening = false;
+        setState('idle');
+        if (recognition) { try { recognition.abort(); } catch (e) {} recognition = null; }
+        stopMic();
+        if (message) setStatus(message);
+      }
+
+      function send(text){
+        text = (text || '').trim();
+        if (!text) { stopListening('didn’t catch that'); return; }
+        listening = false;
+        if (recognition) { try { recognition.abort(); } catch (e) {} recognition = null; }
+        stopMic();
+        setState('thinking');
+        setStatus('thinking');
+        input.value = text;
+        form.requestSubmit();
+      }
+
+      // --- Web Speech API (best case: no audio upload, instant words) ---
+      function startRecognition(){
+        fellBack = false;
+        recognition = new SR();
+        recognition.lang = document.documentElement.lang || 'en-US';
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onresult = function(ev){
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++){
+            const r = ev.results[i];
+            if (r.isFinal) finalText += r[0].transcript;
+            else interim += r[0].transcript;
+          }
+          const heard = (finalText + ' ' + interim).trim();
+          if (heard) setStatus(heard.length > 32 ? heard.slice(0, 32) + '…' : heard);
+        };
+        recognition.onerror = function(ev){
+          if (ev.error === 'aborted') return;
+          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){
+            stopListening('mic blocked — type instead');
+          } else if (ev.error !== 'no-speech'){
+            // Chromium without speech keys, or offline: keep the mic we already
+            // opened and let the server transcribe a recording instead.
+            fellBack = true;
+            try { recognition.abort(); } catch (e) {}
+            recognition = null;
+            setStatus('listening');
+            recordAndSend();
+          }
+        };
+        recognition.onend = function(){
+          if (!listening || fellBack) return;
+          const text = finalText.trim();
+          if (text) send(text);
+          else stopListening('didn’t catch that');
+        };
+        finalText = '';
+        recognition.start();
+      }
+
+      // --- Fallback: record 6 s of 16 kHz WAV and let the server transcribe ---
+      function downsample(input, fromRate, toRate){
+        if (toRate >= fromRate) return input;
+        const ratio = fromRate / toRate;
+        const length = Math.round(input.length / ratio);
+        const out = new Float32Array(length);
+        let pos = 0;
+        for (let i = 0; i < length; i++){
+          const next = Math.min(input.length, Math.round((i + 1) * ratio));
+          let sum = 0, n = 0;
+          for (let j = pos; j < next; j++){ sum += input[j]; n++; }
+          out[i] = n ? sum / n : 0;
+          pos = next;
+        }
+        return out;
+      }
+
+      function encodeWav(chunks, sampleRate){
+        let total = 0;
+        chunks.forEach(function(c){ total += c.length; });
+        const merged = new Float32Array(total);
+        let offset = 0;
+        chunks.forEach(function(c){ merged.set(c, offset); offset += c.length; });
+        const samples = downsample(merged, sampleRate, 16000);
+        const buffer = new ArrayBuffer(44 + samples.length * 2);
+        const view = new DataView(buffer);
+        const write = function(o, s){ for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        write(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); write(8, 'WAVE');
+        write(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true); view.setUint32(24, 16000, true);
+        view.setUint32(28, 32000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        write(36, 'data'); view.setUint32(40, samples.length * 2, true);
+        let o = 44;
+        for (let i = 0; i < samples.length; i++, o += 2){
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Blob([view], { type: 'audio/wav' });
+      }
+
+      function recordAndSend(){
+        const chunks = [];
+        const source = audioCtx.createMediaStreamSource(micStream);
+        recorder = audioCtx.createScriptProcessor(4096, 1, 1);
+        recorder.onaudioprocess = function(ev){
+          chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+        };
+        source.connect(recorder);
+        recorder.connect(audioCtx.destination);
+
+        let remaining = 6;
+        setStatus('listening · ' + remaining + 's');
+        recordTimer = setInterval(function(){
+          remaining -= 1;
+          if (!listening) { clearInterval(recordTimer); recordTimer = 0; return; }
+          if (remaining <= 0){
+            clearInterval(recordTimer);
+            recordTimer = 0;
+            const sampleRate = audioCtx.sampleRate;
+            const blob = encodeWav(chunks, sampleRate);
+            try { source.disconnect(); recorder.disconnect(); } catch (e) {}
+            recorder = null;
+            stopMic();
+            listening = false;
+            setState('thinking');
+            setStatus('thinking');
+            fetch('/api/voice/hear', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: blob })
+              .then(function(r){ return r.json(); })
+              .then(function(data){
+                if (data && data.transcript) send(data.transcript);
+                else stopListening((data && data.reason) || 'voice unavailable — type instead');
+              })
+              .catch(function(){ stopListening('voice unavailable — type instead'); });
+          } else {
+            setStatus('listening · ' + remaining + 's');
+          }
+        }, 1000);
+      }
+
+      async function startListening(){
+        if (listening){ stopListening('tap and speak'); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+          setStatus('no microphone — type instead');
+          return;
+        }
+        listening = true;
+        setState('listening');
+        setStatus('listening');
+        try {
+          await ensureMic();
+        } catch (e) {
+          listening = false;
+          setState('idle');
+          setStatus('mic blocked — type instead');
+          return;
+        }
+        if (SR){
+          try { startRecognition(); }
+          catch (e) { stopListening('voice unavailable — type instead'); }
+        } else {
+          recordAndSend();
+        }
+      }
+
+      orb.addEventListener('click', startListening);
+    })();
+  </script>
+</body>
+</html>

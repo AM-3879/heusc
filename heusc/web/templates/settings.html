@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="{{ values['ui.language'] }}" data-theme="{{ theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HEUSC — Control Plane</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="pulse"></span>
+    <h1>HEUSC</h1>
+    <span class="sub">control plane</span>
+  </div>
+  <div class="hw">
+    <span class="chip">{{ hw.cpu }}</span>
+    <span class="chip">{{ hw.physical_cores }}c / {{ hw.logical_cores }}t</span>
+    <span class="chip">{{ hw.ram_gb }} GB RAM</span>
+    <span class="chip">{{ hw.gpu }}{% if hw.vram_gb %} · {{ hw.vram_gb }} GB VRAM{% endif %}</span>
+    {% if hw.disk == 'usb' %}<span class="chip warn">running from USB</span>{% endif %}
+  </div>
+</header>
+
+{% if hw.disk == 'usb' %}
+<div class="banner">
+  💡 You're running from a USB drive. Keep <code>zram</code> on, avoid disk swap, and
+  expect slower first-load of models — see <code>docs/linux-usb.md</code>.
+</div>
+{% endif %}
+
+{% if safety.engaged %}
+<div class="banner danger">
+  ⛔ <strong>Kill switch engaged</strong> — every action is blocked{% if safety.reason %} ({{ safety.reason }}){% endif %}.
+  <form method="post" action="/safety/resume" class="inline">
+    <input type="hidden" name="back" value="/config">
+    <button class="ghost" type="submit">Release</button>
+  </form>
+</div>
+{% elif safety.enabled %}
+<div class="banner ok">
+  🛡️ Safety guardrails active: confirmations, denylist, audit log.
+  <form method="post" action="/safety/kill" class="inline">
+    <input type="hidden" name="back" value="/config">
+    <button class="ghost" type="submit">Engage kill switch</button>
+  </form>
+</div>
+{% else %}
+<div class="banner">
+  ⚠️ Safety guardrails are disabled (<code>safety.enabled</code>). Actions will not be gated.
+</div>
+{% endif %}
+
+<nav class="tabs">
+  <a href="/" class="back-link">← Shell</a>
+  {% for cid, g in groups.items() %}
+    <a href="#{{ cid }}">{{ g.title }}</a>
+  {% endfor %}
+</nav>
+
+<main>
+  <form method="post" action="/save">
+  {% for cid, g in groups.items() %}
+  <section id="{{ cid }}" class="card">
+    <div class="card-head">
+      <h2>{{ g.title }}</h2>
+      <p>{{ g.desc }}</p>
+    </div>
+
+    {% for s in g.settings %}
+    {% set val = values[s.key] %}
+    {% set src = sources[s.key] %}
+    {% set rec = recommended.get(s.key) %}
+    <div class="row">
+      <div class="meta">
+        <label for="{{ s.key }}">
+          {{ s.label }}
+          {% if s.advanced %}<span class="tag">advanced</span>{% endif %}
+        </label>
+        {% if s.help %}<div class="hint">{{ s.help }}</div>{% endif %}
+      </div>
+
+      <div class="control">
+        {% if s.type == 'bool' %}
+          <label class="switch">
+            <input type="checkbox" id="{{ s.key }}" name="{{ s.key }}" {% if val %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        {% elif s.type == 'select' %}
+          <select id="{{ s.key }}" name="{{ s.key }}">
+            {% for opt in s.options %}
+              <option value="{{ opt }}" {% if val == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        {% elif s.type in ('int', 'float') %}
+          <input type="number" id="{{ s.key }}" name="{{ s.key }}" value="{{ val }}"
+            {% if s.minimum is not none %}min="{{ s.minimum }}"{% endif %}
+            {% if s.maximum is not none %}max="{{ s.maximum }}"{% endif %}
+            {% if s.step is not none %}step="{{ s.step }}"{% endif %}>
+        {% elif s.type == 'secret' %}
+          <input type="password" id="{{ s.key }}" name="{{ s.key }}" value="{{ val }}"
+                 autocomplete="off" placeholder="not set">
+        {% elif s.type == 'list' %}
+          <input type="text" id="{{ s.key }}" name="{{ s.key }}" value="{{ val }}"
+                 placeholder="comma,separated">
+        {% else %}
+          <input type="text" id="{{ s.key }}" name="{{ s.key }}" value="{{ val }}">
+        {% endif %}
+      </div>
+
+      <div class="state">
+        <span class="badge {{ src }}">{{ src }}</span>
+        {% if rec is not none and rec != val %}
+          <button class="reset" formaction="/reset/{{ s.key }}" formmethod="post"
+                  title="Reset to the value recommended for this laptop: {{ rec }}">
+            auto: {{ rec }}
+          </button>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+<div class="savebar">
+  <button class="primary" type="submit">Save preferences</button>
+  <button class="ghost" formaction="/reset-all" formmethod="post">Reset all to auto</button>
+  <span class="saved">{{ saved }}</span>
+</div>
+</form>
+</main>
+
+<footer>
+  Every value lives in <code>{{ config_file }}</code>. Only your deviations are pinned;
+  everything else follows the hardware automatically.
+</footer>
+
+</body>
+</html>

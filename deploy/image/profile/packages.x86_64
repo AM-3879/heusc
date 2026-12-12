@@ -1,0 +1,37 @@
+# Base system
+base
+linux
+linux-firmware
+mkinitcpio
+intel-ucode
+amd-ucode
+
+# Boot splash
+plymouth
+
+# Kiosk stack
+cage
+chromium
+seatd
+networkmanager
+
+# Audio (voice)
+pipewire
+pipewire-pulse
+wireplumber
+alsa-utils
+
+# Typography: Inter is the UI face on the image (Segoe UI is Windows-only).
+inter-font
+
+# Python runtime for HEUSC
+python
+python-pip
+python-virtualenv
+
+# Utilities the session/installer rely on
+curl
+git
+sudo
+nano
+vim

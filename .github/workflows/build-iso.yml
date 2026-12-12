@@ -1,0 +1,97 @@
+name: HEUSC image
+
+# Builds the bootable HEUSC ISO on GitHub's runners, so no Linux machine (and no
+# Arch install) is needed locally. Download the artifact, write it to a USB
+# stick, boot it.
+#
+# Run it from the Actions tab ("Run workflow"), or push a tag like v0.1.0.
+#
+# NOTE: this repository uses Git's SHA-256 object format. Checkout must fetch
+# branches by ref (fetch-depth: 0) rather than by commit id, or the runner's
+# `git fetch <64-hex-sha>` fails with "couldn't find remote ref".
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heusc-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Cheap gate: if the app is broken, do not spend 40 minutes building an image.
+  check:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # fetch-depth: 0 makes checkout fetch branches by name. The default
+      # (depth 1) fetches by object id, which a SHA-256 repository cannot
+      # resolve. See the note at the top of this file.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime
+        run: pip install -r requirements.txt
+
+      - name: Run smoke test
+        run: python smoke_test.py
+
+  iso:
+    name: Arch live ISO (x86_64)
+    needs: check
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged # mkarchiso needs loop devices and mount
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare the build host
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed \
+            archiso xorriso mtools dosfstools squashfs-tools
+
+      - name: Build
+        run: bash deploy/image/build.sh
+
+      - name: Checksum
+        run: cd deploy/image/out && sha256sum ./*.iso | tee SHA256SUMS
+
+      - name: Upload the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: heusc-iso
+          path: |
+            deploy/image/out/*.iso
+            deploy/image/out/SHA256SUMS
+          retention-days: 7
+          compression-level: 0 # the ISO is already xz-compressed
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          {
+            echo "### HEUSC image"
+            echo
+            echo '```'
+            ls -lh deploy/image/out
+            echo '```'
+            echo
+            echo "Download **heusc-iso** above, then write the .iso to a USB stick."
+          } >> "$GITHUB_STEP_SUMMARY"

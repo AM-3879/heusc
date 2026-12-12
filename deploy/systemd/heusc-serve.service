@@ -1,0 +1,16 @@
+[Unit]
+Description=HEUSC control plane (web UI, scheduler, phone bridge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/heusc
+ExecStart=/usr/bin/python3 -m heusc serve --host 127.0.0.1 --port 8420
+Restart=on-failure
+RestartSec=3
+# Keep the guardrail state and memory on the real disk.
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

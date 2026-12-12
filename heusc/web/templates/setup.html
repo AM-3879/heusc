@@ -1,0 +1,237 @@
+﻿<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ ai_name }} &mdash; Setup</title>
+<link rel="stylesheet" href="/static/setup.css">
+</head>
+<body>
+<div class="setup">
+  <div class="setup-card">
+    <div class="setup-head">
+      <div class="setup-logo">
+        {% include "_wordmark.html" %}
+      </div>
+      <h1 id="setupTitle">Welcome to {{ ai_name }}</h1>
+    </div>
+
+    <div class="setup-progress">
+      <div class="setup-progress-fill" id="setupProgress"></div>
+    </div>
+
+    <!-- Step 1: Welcome -->
+    <div class="setup-step active" id="step-welcome">
+      <div class="setup-hero">
+        <div class="setup-logo">
+          {% include "_wordmark.html" %}
+        </div>
+        <h1>{{ ai_name }}</h1>
+        <p>Human-Equivalent Unified System Control. Built for your devices, your accounts, your home. Nothing else.</p>
+      </div>
+      <div class="setup-tile">
+        <h3>What {{ ai_name }} controls</h3>
+        <p>Your computer, your phone companion, your home automation, and your network. Every action is gated, audited, and requires your confirmation before anything destructive runs.</p>
+      </div>
+      <div class="setup-divider">
+        <span>Continue to setup</span>
+      </div>
+    </div>
+
+    <!-- Step 2: Language & region -->
+    <div class="setup-step" id="step-language">
+      <h2>Language &amp; region</h2>
+      <p class="setup-sub">Choose the language {{ ai_name }} uses and your region.</p>
+      <div class="setup-grid">
+        <label class="setup-option">
+          <input type="radio" name="lang" value="en" checked>
+          <div class="setup-radio"></div>
+          <div class="setup-option-name">English</div>
+          <div class="setup-option-desc">United States</div>
+        </label>
+        <label class="setup-option">
+          <input type="radio" name="lang" value="en-gb">
+          <div class="setup-radio"></div>
+          <div class="setup-option-name">English</div>
+          <div class="setup-option-desc">United Kingdom</div>
+        </label>
+        <label class="setup-option">
+          <input type="radio" name="lang" value="es">
+          <div class="setup-radio"></div>
+          <div class="setup-option-name">Espa&ntilde;ol</div>
+          <div class="setup-option-desc">Espa&ntilde;a</div>
+        </label>
+        <label class="setup-option">
+          <input type="radio" name="lang" value="de">
+          <div class="setup-radio"></div>
+          <div class="setup-option-name">Deutsch</div>
+          <div class="setup-option-desc">Deutschland</div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Step 3: Network -->
+    <div class="setup-step" id="step-network">
+      <h2>Network</h2>
+      <p class="setup-sub">{{ ai_name }} uses whatever connection this device already has.</p>
+      <div class="setup-tile">
+        <h3>Already connected</h3>
+        <p>If this device is on a network, {{ ai_name }} can reach your phone, your home devices, and the model servers it is allowed to use. Wi-Fi and VPN controls live in the manual system panel &mdash; open it later by asking.</p>
+      </div>
+      <div class="setup-tile" style="margin-top:16px;">
+        <h3>Offline first</h3>
+        <p>Nothing here requires the internet. A local model, memory, and the control plane all keep working with no connection.</p>
+      </div>
+    </div>
+
+    <!-- Step 4: Account / AI persona -->
+    <div class="setup-step" id="step-account">
+      <h2>Your {{ ai_name }}</h2>
+      <p class="setup-sub">Give your AI a name and choose how it speaks to you.</p>
+      <div class="setup-field">
+        <label for="setupName">AI name</label>
+        <input type="text" id="setupName" value="{{ ai_name }}" placeholder="HEUSC" maxlength="40" autocomplete="off">
+      </div>
+      <div class="setup-field">
+        <label for="setupPersona">Voice</label>
+        <select id="setupPersona" style="width:100%;background:var(--setup-panel);border:1px solid var(--setup-line);border-radius:12px;color:var(--setup-white);font-size:17px;padding:14px 16px;appearance:none;">
+          <option value="neutral" selected>Neutral (default)</option>
+          <option value="calm">Calm &mdash; slower, softer</option>
+          <option value="direct">Direct &mdash; shorter, faster</option>
+        </select>
+      </div>
+      <div class="setup-tile">
+        <h3>Manual control</h3>
+        <p>Day-to-day everything goes through the AI. Manual system controls live in a separate panel the AI can open for you &mdash; nothing else is visible on the desktop.</p>
+      </div>
+    </div>
+
+    <!-- Step 5: Privacy & permissions -->
+    <div class="setup-step" id="step-privacy">
+      <h2>Privacy &amp; safety</h2>
+      <p class="setup-sub">{{ ai_name }} never acts on destructive or financial steps without your confirmation.</p>
+      <div class="setup-grid">
+        <label class="setup-option">
+          <input type="radio" name="safety" value="balanced" checked>
+          <div class="setup-radio"></div>
+          <div class="setup-option-name">Balanced</div>
+          <div class="setup-option-desc">Auto low-risk, confirm the rest. Recommended.</div>
+        </label>
+        <label class="setup-option">
+          <input type="radio" name="safety" value="strict">
+          <div class="setup-radio"></div>
+          <div class="setup-option-name">Ask me every step</div>
+          <div class="setup-option-desc">Nothing runs without approval.</div>
+        </label>
+      </div>
+      <div class="setup-tile" style="margin-top:20px;">
+        <h3>Data stays on this device</h3>
+        <p>Memory, config, and transcripts are stored locally. Nothing is sent unless you add a cloud model and explicitly enable it.</p>
+      </div>
+    </div>
+
+    <!-- Step 6: Finish -->
+    <div class="setup-step" id="step-finish">
+      <div class="setup-hero">
+        <div class="setup-logo">
+          {% include "_wordmark.html" %}
+        </div>
+        <h1 id="setupDoneTitle">You're set up</h1>
+        <p id="setupDoneText">{{ ai_name }} is ready. Press Continue to open your AI.</p>
+      </div>
+    </div>
+
+    <div class="setup-footer">
+      <button type="button" class="setup-back" id="setupBack" disabled>Back</button>
+      <button type="button" class="setup-next primary" id="setupNext">Continue</button>
+    </div>
+    <div id="setupError" style="display:none;margin-top:14px;color:#ff453a;font-size:14px;text-align:center;"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var steps = [
+    'step-welcome',
+    'step-language',
+    'step-network',
+    'step-account',
+    'step-privacy',
+    'step-finish'
+  ];
+  var current = 0;
+
+  var nameInput = document.getElementById('setupName');
+  var nextBtn = document.getElementById('setupNext');
+  var errorEl = document.getElementById('setupError');
+
+  function aiName(){
+    var value = (nameInput.value || '').trim();
+    return value || 'HEUSC';
+  }
+
+  function render(){
+    steps.forEach(function(id, i){
+      var el = document.getElementById(id);
+      el.classList.toggle('active', i === current);
+    });
+    document.getElementById('setupProgress').style.width = ((current + 1) / steps.length * 100) + '%';
+    document.getElementById('setupBack').disabled = current === 0;
+    nextBtn.textContent = current === steps.length - 1 ? 'Finish' : 'Continue';
+
+    var title = document.getElementById('setupTitle');
+    var titles = ['Welcome','Language & region','Network','Your AI','Privacy & safety','You\'re set up'];
+    title.textContent = current === 0
+      ? 'Welcome to ' + aiName()
+      : (current === steps.length - 1 ? 'You\'re set up' : titles[current]);
+    document.getElementById('setupDoneText').textContent =
+      aiName() + ' is ready. Press Continue to open your AI.';
+  }
+
+  document.getElementById('setupBack').addEventListener('click', function(){
+    if (current > 0){ current--; render(); }
+  });
+
+  nextBtn.addEventListener('click', function(){
+    if (current < steps.length - 1){
+      current++;
+      render();
+      return;
+    }
+
+    var lang = document.querySelector('input[name="lang"]:checked');
+    var persona = document.getElementById('setupPersona');
+    var safety = document.querySelector('input[name="safety"]:checked');
+    var payload = {
+      language: lang ? lang.value : 'en',
+      ai_name: aiName(),
+      persona: persona ? persona.value : 'neutral',
+      safety_mode: safety ? safety.value : 'balanced'
+    };
+
+    errorEl.style.display = 'none';
+    nextBtn.disabled = true;
+    nextBtn.textContent = 'Saving\u2026';
+
+    fetch('/api/setup/complete', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(function(response){
+      if (!response.ok) throw new Error('server returned ' + response.status);
+      return response.json();
+    }).then(function(){
+      window.location.replace('/');
+    }).catch(function(err){
+      nextBtn.disabled = false;
+      nextBtn.textContent = 'Finish';
+      errorEl.textContent = 'Could not save setup: ' + err.message;
+      errorEl.style.display = 'block';
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
